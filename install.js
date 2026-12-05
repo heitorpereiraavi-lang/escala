@@ -1,5 +1,28 @@
 // Botão "INSTALAR APP": mostra o pedido de instalação do navegador
 // ou, quando o navegador não oferece, explica o caminho certo para cada aparelho.
+// Se algo der errado ao abrir o jogo, mostra o erro na tela (para descobrir a causa no celular).
+(function () {
+  function show(msg) {
+    var d = document.getElementById('errbox');
+    if (!d) {
+      d = document.createElement('div'); d.id = 'errbox';
+      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#3a0d16;color:#fff;border:2px solid #ff6fae;border-radius:8px;padding:10px;font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word';
+      (document.body || document.documentElement).appendChild(d);
+      d.textContent = 'ERRO (tire um print e mande):\n';
+    }
+    d.textContent += msg + '\n';
+  }
+  addEventListener('error', function (e) { show((e.message || 'erro ao carregar ' + (e.target && (e.target.src || e.target.href) || '')) + (e.lineno ? ' (linha ' + e.lineno + ')' : '')); }, true);
+  addEventListener('unhandledrejection', function (e) { show('promise: ' + (e.reason && e.reason.message || e.reason)); });
+  addEventListener('load', function () {
+    setTimeout(function () {
+      var cv = document.getElementById('c');
+      if (!cv) show('canvas não encontrado');
+      else if (!cv.offsetWidth || !cv.offsetHeight) show('tela do jogo com tamanho zero: ' + innerWidth + 'x' + innerHeight);
+    }, 2500);
+  });
+})();
+
 (function () {
   var standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
   if (standalone || location.protocol === 'file:') return;
@@ -28,6 +51,7 @@
   function ready() {
     var st = document.createElement('style');
     st.textContent = '#inst{position:absolute;top:10px;left:max(10px,env(safe-area-inset-left,0px));z-index:20;font:inherit;font-size:8px;padding:9px 11px;border-radius:8px;background:rgba(255,204,102,.16);border:2px solid rgba(255,204,102,.7);color:#ffcc66;cursor:pointer}' +
+      '@media (orientation:portrait) and (pointer:coarse){#inst{top:auto;bottom:calc(260px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%)}}' +
       '#insth{position:fixed;inset:0;z-index:30;background:rgba(7,6,15,.92);display:flex;align-items:center;justify-content:center;padding:20px}' +
       '#insth div{max-width:420px;font-size:10px;line-height:2;color:#f4ead5;text-align:left}#insth b{color:#ffcc66;font-weight:normal}' +
       '#insth button{display:block;margin:22px auto 0;font:inherit;font-size:9px;padding:10px 16px;border-radius:8px;background:none;border:2px solid #f4ead5;color:#f4ead5;cursor:pointer}';
