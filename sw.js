@@ -1,7 +1,7 @@
 // Guarda o jogo no aparelho para funcionar sem internet.
 // Ao publicar uma versão nova do jogo, troque o número abaixo (v1 -> v2).
-const CACHE = 'escala-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest',
+const CACHE = 'escala-v2';
+const FILES = ['./', './index.html', './manifest.webmanifest', './install.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
