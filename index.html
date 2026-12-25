@@ -377,7 +377,7 @@ const PAL={
 /* ================= level builder ================= */
 function mixHex(a,b,k){const A=parseInt(a.slice(1),16),Bc=parseInt(b.slice(1),16);const c=i=>Math.round(((A>>i)&255)*(1-k)+((Bc>>i)&255)*k);return '#'+((1<<24)+(c(16)<<16)+(c(8)<<8)+c(0)).toString(16).slice(1);}
 const PALD={};for(const k of [1,2,3,4,5]){const P=PAL[k],o={};for(const f of ['tile','crack','top','hi','acc','haz','glow'])o[f]=mixHex(P[f],'#6a6672',.45);PALD[k]=Object.assign({},PAL[6],o);}
-function B(world){const m=[];for(let y=0;y<LH;y++)m.push(new Array(460).fill(0));return {m,x:0,ents:[],hints:[],gems:[],cps:[],start:2,door:null,world,crush:[],arena:null,shafts:[],gorbs:[],cp:[]};}
+function B(world){const m=[];for(let y=0;y<LH;y++)m.push(new Array(460).fill(0));return {m,x:0,ents:[],hints:[],gems:[],cps:[],start:2,door:null,world,crush:[],arena:null,shafts:[],gorbs:[],cp:[],deco:[]};}
 function fragOf(b,dx,w,id){for(let i=0;i<w;i++)b.cp[b.x+dx+i]=id;}
 function GO(b,dx,row,d){b.gorbs.push([b.x+dx,row,d]);}
 function gCross(b,pit,lw,rw){gnd(b,lw);F(b,0,0,lw+pit+rw-1,1,1);GO(b,1,2,1);GO(b,4,12,-1);b.x+=lw;pitR(b,pit);gnd(b,rw);GO(b,rw-7,12,-1);GO(b,rw-4,2,1);b.x+=rw;}
@@ -769,21 +769,33 @@ function lvRoom(k,mir){return b=>{LEVELS[k].build(b);b.door=null;F(b,-1,0,-1,12,
 
 /* ================= salas geradas (mapa grande) ================= */
 function rng32(a){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
-function genRoom(sp){return b=>{const r=rng32(sp.seed*7919+13),len=sp.len||30,ri=(a,c)=>a+Math.floor(r()*(c-a+1));gnd(b,len);
- const prot=new Set();const pr=(x,k)=>{for(let i=x-k;i<=x+k;i++)prot.add(i);};pr(1,3);pr(len-2,3);if(sp.ux!=null)pr(sp.ux,2);if(sp.dx!=null)pr(sp.dx,2);if(sp.st!=null)pr(sp.st,4);
- let x=6;while(x<len-6){const f=r();
-  if(f<.28){const w=ri(2,3);let ok=true;for(let i=x;i<x+w;i++)if(prot.has(i))ok=false;if(ok){F(b,x,13,x+w-1,13,0);F(b,x,14,x+w-1,14,b.world===3?4:3);if(r()<.5)plat(b,x-1,9,w+2,6);for(let i=x-1;i<=x+w;i++)prot.add(i);x+=w+ri(2,4);continue;}}
-  else if(f<.52){const w=ri(3,5),h=ri(1,2);let ok=true;for(let i=x;i<x+w;i++)if(prot.has(i))ok=false;if(ok){F(b,x,13-h,x+w-1,12,1);x+=w+ri(2,3);continue;}}
-  else if(f<.72){plat(b,x,ri(8,10),ri(3,4),6);x+=ri(4,6);continue;}
-  x+=ri(2,3);}
- if(sp.ux!=null)F(b,sp.ux,0,sp.ux+1,12,8);
+function genRoom(sp){return b=>{const r=rng32(sp.seed*7919+13),len=sp.len||52,ri=(a,c)=>a+Math.floor(r()*(c-a+1)),W0=b.world;gnd(b,len);
+ const prot=new Set();const pr=(x,k)=>{for(let i=x-k;i<=x+k;i++)prot.add(i);};pr(1,4);pr(len-2,4);if(sp.ux!=null)pr(sp.ux,2);if(sp.dx!=null)pr(sp.dx,2);if(sp.st!=null)pr(sp.st,5);
+ const free=(a,c)=>{for(let i=a;i<=c;i++)if(prot.has(i))return false;return true;};
+ let x=7;while(x<len-7){const f=r();
+  if(f<.22){const w=ri(2,3);if(free(x-1,x+w)){F(b,x,13,x+w-1,13,0);F(b,x,14,x+w-1,14,W0===3?4:3);if(r()<.55)plat(b,x-1,9,w+2,6);for(let i=x-1;i<=x+w;i++)prot.add(i);x+=w+ri(2,4);continue;}}
+  else if(f<.40){const w=ri(3,6),h=ri(1,2);if(free(x,x+w-1)){F(b,x,13-h,x+w-1,12,1);b.deco.push(['col',b.x+x+Math.floor(w/2),13-h]);x+=w+ri(2,3);continue;}}
+  else if(f<.56){const w=ri(8,12);if(free(x,x+w)){plat(b,x,7,w,6);plat(b,x-2,10,3,6);if(r()<.6)E(b,'w',x+Math.floor(w/2),6);if(r()<.4){b.gems.push([b.x+x+w-2,5]);}x+=w+ri(2,4);continue;}}
+  else if(f<.70){const w=ri(6,10),h=ri(2,4);if(free(x-1,x+w)){F(b,x,0,x+w-1,h,1);for(let k=0;k<2;k++)b.deco.push(['chain',b.x+x+1+k*Math.max(2,w-3),h+1]);x+=w;continue;}}
+  else if(f<.82){plat(b,x,ri(8,10),ri(3,4),6);x+=ri(4,6);continue;}
+  else{b.deco.push([W0===2?'crystal':W0===3?'anvil':W0===4?'gear':W0===5?'ruler':'statue',b.x+x,13]);x+=ri(2,4);continue;}
+  x+=2;}
+ if(sp.ux!=null){F(b,sp.ux,0,sp.ux+1,12,8);}
  if(sp.dx!=null)F(b,sp.dx,9,sp.dx+1,14,8);
- if(sp.gem){const gx=ri(8,len-9);plat(b,gx-1,6,3,6);b.gems.push([b.x+gx,5]);}
- const mix=PED_MIX[b.world]||'wwjaf',n=sp.en!=null?sp.en:ri(3,4);let placed=0,tries=0;
- while(placed<n&&tries<80){tries++;const ex=ri(5,len-6);if(prot.has(ex)||b.m[13][ex]!==1||b.m[12][ex]!==0||b.m[11][ex]!==0)continue;let gy=12;E(b,mix[placed%mix.length],ex,gy);prot.add(ex);placed++;}
- const nf=sp.st!=null?1:(r()<.6?1:0);for(let i=0;i<nf;i++)E(b,'f',ri(8,len-8),ri(5,7));
- if(sp.st!=null){plat(b,3,9,3,6);plat(b,len-6,9,3,6);}
+ if(sp.gem){const gx=ri(10,len-11);if(free(gx-1,gx+1)){F(b,gx-1,0,gx+1,3,1);plat(b,gx-1,6,3,6);}b.gems.push([b.x+gx,5]);}
+ const mix=PED_MIX[W0]||'wwjaf',n=sp.en!=null?sp.en:ri(5,7);let placed=0,tries=0;
+ while(placed<n&&tries<120){tries++;const ex=ri(6,len-7);if(prot.has(ex)||b.m[13][ex]!==1||b.m[12][ex]!==0||b.m[11][ex]!==0||b.m[10][ex]!==0)continue;E(b,mix[placed%mix.length],ex,12);prot.add(ex);prot.add(ex+1);placed++;}
+ const nf=sp.st!=null?1:ri(1,2);for(let i=0;i<nf;i++)E(b,'f',ri(10,len-10),ri(5,7));
+ if(sp.st!=null){plat(b,sp.st-9,9,3,6);plat(b,sp.st+7,9,3,6);b.deco.push(['col',b.x+sp.st-5,13],['col',b.x+sp.st+5,13]);}
  b.x+=len;};}
+function drawDeco(pal){if(!L||!L.deco)return;const t=performance.now()/1000;for(const [k,tx,ty] of L.deco){const x=tx*T+T/2,y=ty*T;if(x<cam.x-60||x>cam.x+W+60)continue;
+ if(k==='col'){ctx.fillStyle=hexA(pal.top,.35);ctx.fillRect(x-5,y-T*3.2,10,T*3.2);ctx.fillStyle=hexA(pal.top,.5);ctx.fillRect(x-7,y-T*3.4,14,4);ctx.fillRect(x-7,y-4,14,4);}
+ else if(k==='chain'){ctx.strokeStyle=hexA(pal.top,.55);ctx.lineWidth=2;for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(x+Math.sin(t+tx)*1.5,y+i*7,2.5,4,0,0,6.283);ctx.stroke();}ctx.lineWidth=1;}
+ else if(k==='crystal'){ctx.fillStyle=hexA(pal.glow,.7);ctx.beginPath();ctx.moveTo(x,y-26);ctx.lineTo(x+6,y-8);ctx.lineTo(x,y);ctx.lineTo(x-6,y-8);ctx.fill();ctx.beginPath();ctx.moveTo(x+8,y-14);ctx.lineTo(x+12,y-4);ctx.lineTo(x+8,y);ctx.lineTo(x+4,y-4);ctx.fill();glow(x,y-12,18,pal.glow,.25);}
+ else if(k==='anvil'){ctx.fillStyle=hexA(pal.top,.6);ctx.fillRect(x-10,y-12,20,5);ctx.fillRect(x-4,y-7,8,7);glow(x,y-10,12,'#ff9f3a',.15+Math.sin(t*3+tx)*.05);}
+ else if(k==='gear'){ctx.save();ctx.translate(x,y-16);ctx.rotate(t*.6+tx);ctx.strokeStyle=hexA(pal.top,.55);ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,9,0,6.283);ctx.stroke();for(let i=0;i<8;i++){ctx.rotate(.785);ctx.fillStyle=hexA(pal.top,.55);ctx.fillRect(-2,-14,4,5);}ctx.restore();ctx.lineWidth=1;}
+ else if(k==='ruler'){ctx.fillStyle=hexA(pal.top,.45);ctx.fillRect(x-2,y-40,4,40);for(let i=0;i<8;i++)ctx.fillRect(x+2,y-40+i*5,i%2?3:6,1);}
+ else{ctx.fillStyle=hexA(pal.top,.4);ctx.fillRect(x-6,y-20,12,20);ctx.fillRect(x-4,y-30,8,10);ctx.fillStyle=hexA(pal.glow,.5);ctx.fillRect(x-2,y-27,2,2);ctx.fillRect(x+1,y-27,2,2);}}}
 function editRoom(sx){return b=>{gnd(b,34);plat(b,3,9,3,6);plat(b,28,9,3,6);F(b,sx,0,sx+1,12,8);
  Hn(b,sx+1,6,[LT('SEGURE PULO NO VENTO','HOLD JUMP IN THE WIND'),LT('PARA VOLTAR','TO GO BACK UP')]);
  {const mix=PED_MIX[b.world]||'wwjaf';const xs=[3,9,21,27,31].filter(x=>Math.abs(x-sx)>2&&Math.abs(x-sx-1)>2);xs.forEach((x,i)=>E(b,mix[i%mix.length],x,12));E(b,'f',15,6);E(b,'f',25,5);}
@@ -818,29 +830,29 @@ function secretRoomR(enemies){return b=>{secretRoom(enemies)(b);mirrorB(b);};}
 const exFrags=()=>{let t=0;for(const k in save.ex.frags)t+=(save.ex.frags[k]||[]).filter(Boolean).length;return t;};
 const NUCLEO_NEED=27;
 const ROOMS=[
- /*0*/{doors:[{to:40}],name:'ENTRADA',w:1,build:lvRoom(0),left:{to:24},right:{to:1},mx:1,my:0},
+ /*0*/{up:{to:40},ux:'auto',name:'ENTRADA',w:1,build:lvRoom(0),left:{to:24},right:{to:1},mx:1,my:0},
  /*1*/{name:'FRESTAS',w:1,build:lvRoom(1),left:{to:0},right:{to:2},mx:2,my:0,items:[{sk:'g1',x:'end'}]},
- /*2*/{name:'POÇO DAS RUÍNAS',w:1,shaftX:6,build:shaftRoom(),left:{to:1},down:{to:3},mx:3,my:0},
- /*3*/{doors:[{to:46}],name:'ENCRUZILHADA',w:1,edit:true,station:12,shaftX:24,build:editRoom(24),up:{to:2},left:{to:4},right:{to:25},mx:3,my:1,items:[{sk:'n1',x:29,row:8}]},
+ /*2*/{up:{to:46},ux:'auto',name:'POÇO DAS RUÍNAS',w:1,shaftX:6,build:shaftRoom(),left:{to:1},down:{to:3},mx:3,my:0},
+ /*3*/{name:'ENCRUZILHADA',w:1,edit:true,station:12,shaftX:24,build:editRoom(24),up:{to:2},left:{to:4},right:{to:25},mx:3,my:1,items:[{sk:'n1',x:29,row:8}]},
  /*4*/{name:'RACHADURAS',w:1,build:lvRoom(2,true),mirror:true,right:{to:3},left:{to:5},mx:2,my:1},
  /*5*/{name:'COVIL DO COLOSSO',w:1,build:bossRoom('colosso'),right:{to:4},left:{to:6},mx:1,my:1,boss:'colosso',bossSkill:'c1'},
  /*6*/{name:'POÇO DO COLOSSO',w:1,shaftX:6,build:shaftRoom(),right:{to:5},down:{to:7},mx:0,my:1},
- /*7*/{doors:[{to:47}],name:'SALA DO PEDESTAL',w:2,edit:true,station:17,shaftX:6,build:editRoom(6),up:{to:6},left:{to:26},right:{to:8},mx:0,my:2,items:[{sk:'n2',x:29,row:8}]},
+ /*7*/{down:{to:47},dx:'auto',name:'SALA DO PEDESTAL',w:2,edit:true,station:17,shaftX:6,build:editRoom(6),up:{to:6},left:{to:26},right:{to:8},mx:0,my:2,items:[{sk:'n2',x:29,row:8}]},
  /*8*/{name:'FOSSO CINTILANTE',w:2,build:lvRoom(4),left:{to:7},right:{to:9},mx:1,my:2},
- /*9*/{doors:[{to:45}],name:'CUSPIDORES',w:2,build:lvRoom(5),left:{to:8},right:{to:10},mx:2,my:2,items:[{sk:'g2',x:'end'}]},
- /*10*/{doors:[{to:50}],name:'DESMORONO',w:2,build:lvRoom(6),left:{to:9},right:{to:11},mx:3,my:2},
+ /*9*/{up:{to:45},ux:'auto',name:'CUSPIDORES',w:2,build:lvRoom(5),left:{to:8},right:{to:10},mx:2,my:2,items:[{sk:'g2',x:'end'}]},
+ /*10*/{up:{to:50},ux:'auto',name:'DESMORONO',w:2,build:lvRoom(6),left:{to:9},right:{to:11},mx:3,my:2},
  /*11*/{name:'NINHO DA MARIPOSA',w:2,build:bossRoom('mariposa'),left:{to:10},right:{to:12},mx:4,my:2,boss:'mariposa',bossSkill:'c2'},
- /*12*/{doors:[{to:54}],name:'POÇO DA MARIPOSA',w:2,shaftX:6,build:shaftRoom(),left:{to:11},down:{to:13},mx:5,my:2},
+ /*12*/{right:{to:53},carveR:1,name:'POÇO DA MARIPOSA',w:2,shaftX:6,build:shaftRoom(),left:{to:11},down:{to:13},mx:5,my:2},
  /*13*/{name:'SALA DO PEDESTAL',w:3,edit:true,station:12,shaftX:24,build:editRoom(24),up:{to:12},left:{to:14},right:{to:27},mx:5,my:3,items:[{sk:'n3',x:29,row:8}]},
- /*14*/{doors:[{to:53}],name:'ESMAGADORES',w:3,build:lvRoom(8,true),mirror:true,right:{to:13},left:{to:15},mx:4,my:3},
+ /*14*/{up:{to:53},ux:'auto',name:'ESMAGADORES',w:3,build:lvRoom(8,true),mirror:true,right:{to:13},left:{to:15},mx:4,my:3},
  /*15*/{name:'BRUTAMONTES',w:3,build:lvRoom(9,true),mirror:true,right:{to:14},left:{to:16},mx:3,my:3,items:[{sk:'g3',x:'end'}]},
- /*16*/{doors:[{to:58}],name:'CALDEIRÃO',w:3,build:lvRoom(10,true),mirror:true,right:{to:15},left:{to:17},mx:2,my:3},
+ /*16*/{up:{to:58},ux:'auto',name:'CALDEIRÃO',w:3,build:lvRoom(10,true),mirror:true,right:{to:15},left:{to:17},mx:2,my:3},
  /*17*/{name:'SALÃO DO REFLEXO',w:3,build:bossRoom('reflexo'),right:{to:16},left:{to:18},mx:1,my:3,boss:'reflexo',bossSkill:'c3'},
  /*18*/{name:'POÇO DO REFLEXO',w:3,shaftX:6,build:shaftRoom(),right:{to:17},down:{to:19},mx:0,my:3},
  /*19*/{name:'SALA DO PEDESTAL',w:4,edit:true,station:17,shaftX:6,build:editRoom(6),up:{to:18},left:{to:28},right:{to:20},mx:0,my:4,items:[{sk:'n4',x:29,row:8}]},
  /*20*/{name:'ESCALA INVERTIDA',w:4,build:lvRoom(12),left:{to:19},right:{to:21},mx:1,my:4},
- /*21*/{doors:[{to:59}],name:'TORRE DE TAMANHOS',w:4,build:lvRoom(13),left:{to:20},right:{to:22},mx:2,my:4,items:[{sk:'g4',x:'end'}]},
- /*22*/{doors:[{to:64}],name:'O LIMIAR',w:4,build:lvRoom(14),left:{to:21},right:{to:23},mx:3,my:4},
+ /*21*/{up:{to:59},ux:'auto',name:'TORRE DE TAMANHOS',w:4,build:lvRoom(13),left:{to:20},right:{to:22},mx:2,my:4,items:[{sk:'g4',x:'end'}]},
+ /*22*/{up:{to:64},ux:'auto',name:'O LIMIAR',w:4,build:lvRoom(14),left:{to:21},right:{to:23},mx:3,my:4},
  /*23*/{name:'CORAÇÃO DO NÚCLEO',w:4,build:bossRoom('nucleo'),left:{to:22},right:{to:29},mx:4,my:4,boss:'nucleo',bossSkill:'c4'},
  /*24*/{name:'SEGREDO DAS RUÍNAS',w:1,secret:true,build:secretRoom([['w',10],['w',22]]),right:{to:0},mx:0,my:0,items:[{sk:'m1',x:15,row:7}]},
  /*25*/{name:'SEGREDO DA ENCRUZILHADA',w:1,secret:true,build:secretRoomR([['w',10],['j',22]]),left:{to:3},mx:4,my:1,items:[{sk:'m2',x:16,row:7}]},
@@ -849,49 +861,53 @@ const ROOMS=[
  /*28*/{name:'SEGREDO DO NÚCLEO',w:4,secret:true,build:secretRoom([['s',12],['s',22]]),right:{to:19},mx:-1,my:4},
  /*29*/{name:'PORTAL DO ALÉM',w:4,shaftX:6,build:shaftRoom(),left:{to:23},down:{to:30},mx:5,my:4},
  /*30*/{name:'SALA DO PEDESTAL',w:5,edit:true,station:17,shaftX:6,build:editRoom(6),up:{to:29},right:{to:31},left:{to:39},mx:5,my:5},
- /*31*/{doors:[{to:65}],name:'ESCADARIA DE LUZ',w:5,build:alemRoom(0),left:{to:30},right:{to:32},mx:6,my:5},
+ /*31*/{down:{to:65},dx:'auto',name:'ESCADARIA DE LUZ',w:5,build:alemRoom(0),left:{to:30},right:{to:32},mx:6,my:5},
  /*32*/{name:'JARDIM DE RÉGUAS',w:5,build:alemRoom(1),left:{to:31},right:{to:33},mx:7,my:5},
  /*33*/{name:'POÇO DOURADO',w:5,shaftX:6,build:shaftRoom(),left:{to:32},down:{to:34},mx:8,my:5},
  /*34*/{name:'SALA DO PEDESTAL',w:5,edit:true,station:12,shaftX:24,build:editRoom(24),up:{to:33},left:{to:35},mx:8,my:6},
  /*35*/{name:'O ATELIÊ',w:5,build:alemRoom(2,true),mirror:true,right:{to:34},left:{to:36},mx:7,my:6},
- /*36*/{doors:[{to:70}],name:'PONTES DE COMPASSO',w:5,build:alemRoom(3,true),mirror:true,right:{to:35},left:{to:37},mx:6,my:6},
+ /*36*/{down:{to:70},dx:'auto',name:'PONTES DE COMPASSO',w:5,build:alemRoom(3,true),mirror:true,right:{to:35},left:{to:37},mx:6,my:6},
  /*37*/{name:'TRONO DO ARQUITETO',w:5,build:bossRoom('arquiteto'),right:{to:36},mx:5,my:6,boss:'arquiteto'},
  /*38*/{name:'SALA DE MÁRMORE',w:5,marble:true,shaftX:20,build:marbleRoom(),mx:5,my:7,hidden:true},
  /*39*/{name:'SEGREDO DO ALÉM',w:5,secret:true,build:secretRoom([['s',12],['b',20]]),right:{to:30},mx:4,my:5},
- /*40*/{name:'TORRES CAÍDAS',w:1,mx:1,my:-1,right:{to:41},doors:[{to:0}],build:genRoom({seed:40,len:28})},
- /*41*/{name:'CORREDOR DAS ESTÁTUAS',w:1,mx:2,my:-1,left:{to:40},up:{to:42},ux:22,build:genRoom({seed:41,len:32,ux:22,gem:1})},
- /*42*/{name:'MIRANTE',w:1,mx:2,my:-2,down:{to:41},dx:6,right:{to:43},build:genRoom({seed:42,len:26,dx:6})},
- /*43*/{name:'SALA DO PEDESTAL',w:1,mx:3,my:-2,edit:true,station:15,left:{to:42},right:{to:44},build:genRoom({seed:43,len:30,st:15,en:4})},
- /*44*/{name:'GALERIA RACHADA',w:1,mx:4,my:-2,left:{to:43},down:{to:45},dx:24,build:genRoom({seed:44,len:30,dx:24})},
- /*45*/{name:'PASSAGEM ESQUECIDA',w:1,mx:4,my:-1,up:{to:44},ux:6,right:{to:46},doors:[{to:9,req:'colosso'}],build:genRoom({seed:45,len:32,ux:6})},
- /*46*/{name:'ESCADA PARTIDA',w:1,mx:5,my:-1,left:{to:45},doors:[{to:3}],build:genRoom({seed:46,len:28,gem:1})},
- /*47*/{name:'GRUTA AZUL',w:2,mx:-2,my:2,doors:[{to:7}],down:{to:48},dx:22,build:genRoom({seed:47,len:30,dx:22})},
- /*48*/{name:'VEIOS DE CRISTAL',w:2,mx:-2,my:3,up:{to:47},ux:22,left:{to:49},build:genRoom({seed:48,len:30,ux:22})},
- /*49*/{name:'SALA DO PEDESTAL',w:2,mx:-3,my:3,edit:true,station:15,right:{to:48},down:{to:50},dx:5,build:genRoom({seed:49,len:30,st:15,dx:5,en:4})},
- /*50*/{name:'LAGO PARADO',w:2,mx:-3,my:4,up:{to:49},ux:5,right:{to:51},doors:[{to:10}],build:genRoom({seed:50,len:32,ux:5,gem:1})},
- /*51*/{name:'GARGANTA',w:2,mx:-2,my:4,left:{to:50},down:{to:52},dx:24,build:genRoom({seed:51,len:30,dx:24})},
- /*52*/{name:'FENDA PROFUNDA',w:2,mx:-2,my:4.6,up:{to:51},ux:24,doors:[{to:63,req:'reflexo'}],build:genRoom({seed:52,len:30,ux:24})},
- /*53*/{name:'CHAMINÉ',w:3,mx:7,my:1.8,doors:[{to:14}],right:{to:54},build:genRoom({seed:53,len:30})},
- /*54*/{name:'FORNALHA',w:3,mx:8,my:1.8,left:{to:53},down:{to:55},dx:24,doors:[{to:12}],build:genRoom({seed:54,len:30,dx:24})},
- /*55*/{name:'SALA DO PEDESTAL',w:3,mx:8,my:2.6,edit:true,station:12,up:{to:54},ux:24,right:{to:56},build:genRoom({seed:55,len:30,st:12,ux:24,en:4})},
- /*56*/{name:'BIGORNAS',w:3,mx:9,my:2.6,left:{to:55},down:{to:57},dx:25,build:genRoom({seed:56,len:30,dx:25,gem:1})},
- /*57*/{name:'ESCÓRIA',w:3,mx:9,my:3.4,up:{to:56},ux:25,left:{to:58},build:genRoom({seed:57,len:30,ux:25})},
- /*58*/{name:'TÚNEL DE BRASAS',w:3,mx:8,my:3.4,right:{to:57},doors:[{to:16}],build:genRoom({seed:58,len:30})},
- /*59*/{name:'CÂMARA DE ECOS',w:4,mx:6,my:3.5,doors:[{to:21}],right:{to:60},build:genRoom({seed:59,len:30})},
- /*60*/{name:'ENGRENAGENS',w:4,mx:7,my:3.5,left:{to:59},down:{to:61},dx:24,build:genRoom({seed:60,len:30,dx:24,gem:1})},
- /*61*/{name:'SALA DO PEDESTAL',w:4,mx:7,my:4,edit:true,station:12,up:{to:60},ux:24,left:{to:62},build:genRoom({seed:61,len:30,st:12,ux:24,en:4})},
- /*62*/{name:'SALÃO OCO',w:4,mx:6,my:4,right:{to:61},down:{to:63},dx:5,build:genRoom({seed:62,len:30,dx:5})},
- /*63*/{name:'RAIZ DO NÚCLEO',w:4,mx:6,my:4.5,up:{to:62},ux:5,right:{to:64},doors:[{to:52}],build:genRoom({seed:63,len:32,ux:5})},
- /*64*/{name:'LIMIAR QUEBRADO',w:4,mx:7,my:4.5,left:{to:63},doors:[{to:22}],build:genRoom({seed:64,len:28})},
- /*65*/{name:'CORREDOR DOURADO',w:5,mx:6,my:7,doors:[{to:31}],right:{to:66},build:genRoom({seed:65,len:30})},
- /*66*/{name:'SALA DO PEDESTAL',w:5,mx:7,my:7,edit:true,station:15,left:{to:65},right:{to:67},build:genRoom({seed:66,len:30,st:15,en:4})},
- /*67*/{name:'SALA DAS RÉGUAS',w:5,mx:8,my:7,left:{to:66},down:{to:68},dx:24,build:genRoom({seed:67,len:30,dx:24,gem:1})},
- /*68*/{name:'FUNDAÇÕES',w:5,mx:8,my:8,up:{to:67},ux:24,left:{to:69},right:{to:71},build:genRoom({seed:68,len:32,ux:24})},
- /*69*/{name:'ANDAIMES',w:5,mx:7,my:8,right:{to:68},left:{to:70},build:genRoom({seed:69,len:30})},
- /*70*/{name:'MAQUETE',w:5,mx:6,my:8,right:{to:69},doors:[{to:36}],build:genRoom({seed:70,len:28})},
- /*71*/{name:'SALA DO PEDESTAL',w:5,mx:9,my:8,edit:true,station:15,left:{to:68},build:genRoom({seed:71,len:30,st:15,en:4})},
+ /*40*/{name:'TORRES CAÍDAS',w:1,mx:1,my:-1,down:{to:0},dx:5,right:{to:41},build:genRoom({seed:40,len:52,dx:5})},
+ /*41*/{name:'CORREDOR DAS ESTÁTUAS',w:1,mx:2,my:-1,left:{to:40},up:{to:42},ux:46,build:genRoom({seed:41,len:56,ux:46,gem:1})},
+ /*42*/{name:'MIRANTE',w:1,mx:2,my:-2,down:{to:41},dx:6,right:{to:43},build:genRoom({seed:42,len:50,dx:6})},
+ /*43*/{name:'SALA DO PEDESTAL',w:1,mx:3,my:-2,edit:true,station:24,left:{to:42},right:{to:44},build:genRoom({seed:43,len:48,st:24,en:5})},
+ /*44*/{name:'GALERIA RACHADA',w:1,mx:4,my:-2,left:{to:43},down:{to:45},dx:48,build:genRoom({seed:44,len:54,dx:48,gem:1})},
+ /*45*/{name:'PASSAGEM ESQUECIDA',w:1,mx:4,my:-1,up:{to:44},ux:48,right:{to:46},down:{to:9,req:'colosso'},dx:8,build:genRoom({seed:45,len:56,ux:48,dx:8})},
+ /*46*/{name:'ESCADA PARTIDA',w:1,mx:5,my:-1,left:{to:45},down:{to:2},dx:44,build:genRoom({seed:46,len:50,dx:44,gem:1})},
+ /*47*/{name:'GRUTA AZUL',w:2,mx:-2,my:2,up:{to:7},ux:44,down:{to:48},dx:8,build:genRoom({seed:47,len:52,ux:44,dx:8})},
+ /*48*/{name:'VEIOS DE CRISTAL',w:2,mx:-2,my:3,up:{to:47},ux:8,left:{to:49},build:genRoom({seed:48,len:56,ux:8,gem:1})},
+ /*49*/{name:'SALA DO PEDESTAL',w:2,mx:-3,my:3,edit:true,station:24,right:{to:48},down:{to:50},dx:6,build:genRoom({seed:49,len:48,st:24,dx:6,en:5})},
+ /*50*/{name:'LAGO PARADO',w:2,mx:-3,my:4,up:{to:49},ux:6,right:{to:51},down:{to:10},dx:46,build:genRoom({seed:50,len:54,ux:6,dx:46,gem:1})},
+ /*51*/{name:'GARGANTA',w:2,mx:-2,my:4,left:{to:50},down:{to:52},dx:48,build:genRoom({seed:51,len:56,dx:48})},
+ /*52*/{name:'FENDA PROFUNDA',w:2,mx:-2,my:4.6,up:{to:51},ux:48,right:{to:63,req:'reflexo'},build:genRoom({seed:52,len:54,ux:48})},
+ /*53*/{name:'CHAMINÉ',w:3,mx:7,my:1.8,left:{to:12},down:{to:14},dx:26,right:{to:54},build:genRoom({seed:53,len:54,dx:26})},
+ /*54*/{name:'FORNALHA',w:3,mx:8,my:1.8,left:{to:53},down:{to:55},dx:48,build:genRoom({seed:54,len:56,dx:48,gem:1})},
+ /*55*/{name:'SALA DO PEDESTAL',w:3,mx:8,my:2.6,edit:true,station:24,up:{to:54},ux:44,right:{to:56},build:genRoom({seed:55,len:50,st:24,ux:44,en:5})},
+ /*56*/{name:'BIGORNAS',w:3,mx:9,my:2.6,left:{to:55},down:{to:57},dx:50,build:genRoom({seed:56,len:56,dx:50,gem:1})},
+ /*57*/{name:'ESCÓRIA',w:3,mx:9,my:3.4,up:{to:56},ux:50,left:{to:58},build:genRoom({seed:57,len:56,ux:50})},
+ /*58*/{name:'TÚNEL DE BRASAS',w:3,mx:8,my:3.4,right:{to:57},down:{to:16},dx:10,build:genRoom({seed:58,len:52,dx:10})},
+ /*59*/{name:'CÂMARA DE ECOS',w:4,mx:6,my:3.5,down:{to:21},dx:8,right:{to:60},build:genRoom({seed:59,len:52,dx:8})},
+ /*60*/{name:'ENGRENAGENS',w:4,mx:7,my:3.5,left:{to:59},down:{to:61},dx:48,build:genRoom({seed:60,len:56,dx:48,gem:1})},
+ /*61*/{name:'SALA DO PEDESTAL',w:4,mx:7,my:4,edit:true,station:22,up:{to:60},ux:44,left:{to:62},build:genRoom({seed:61,len:50,st:22,ux:44,en:5})},
+ /*62*/{name:'SALÃO OCO',w:4,mx:6,my:4,right:{to:61},down:{to:63},dx:8,build:genRoom({seed:62,len:54,dx:8})},
+ /*63*/{name:'RAIZ DO NÚCLEO',w:4,mx:6,my:4.5,up:{to:62},ux:8,right:{to:64},left:{to:52},build:genRoom({seed:63,len:56,ux:8,gem:1})},
+ /*64*/{name:'LIMIAR QUEBRADO',w:4,mx:7,my:4.5,left:{to:63},down:{to:22},dx:44,build:genRoom({seed:64,len:50,dx:44})},
+ /*65*/{name:'CORREDOR DOURADO',w:5,mx:6,my:7,up:{to:31},ux:6,right:{to:66},build:genRoom({seed:65,len:52,ux:6})},
+ /*66*/{name:'SALA DO PEDESTAL',w:5,mx:7,my:7,edit:true,station:24,left:{to:65},right:{to:67},build:genRoom({seed:66,len:48,st:24,en:5})},
+ /*67*/{name:'SALA DAS RÉGUAS',w:5,mx:8,my:7,left:{to:66},down:{to:68},dx:48,build:genRoom({seed:67,len:54,dx:48,gem:1})},
+ /*68*/{name:'FUNDAÇÕES',w:5,mx:8,my:8,up:{to:67},ux:48,left:{to:69},right:{to:71},build:genRoom({seed:68,len:56,ux:48})},
+ /*69*/{name:'ANDAIMES',w:5,mx:7,my:8,right:{to:68},left:{to:70},build:genRoom({seed:69,len:56,gem:1})},
+ /*70*/{name:'MAQUETE',w:5,mx:6,my:8,right:{to:69},up:{to:36},ux:44,build:genRoom({seed:70,len:52,ux:44})},
+ /*71*/{name:'SALA DO PEDESTAL',w:5,mx:9,my:8,edit:true,station:24,left:{to:68},build:genRoom({seed:71,len:48,st:24,en:5})},
 ];
 const BOSSN={colosso:['O COLOSSO','THE COLOSSUS'],mariposa:['A MARIPOSA','THE MOTH'],reflexo:['O REFLEXO','THE REFLECTION'],nucleo:['O NÚCLEO','THE CORE']};
+ROOMS.forEach((r,i)=>{const au=r.ux==='auto',ad=r.dx==='auto';if(!au&&!ad&&!r.carveR)return;const tb=B(r.w);r.build(tb);const LW0=tb.x;const avoid=[r.station,r.shaftX].filter(v=>v!=null);
+ const pick=()=>{for(let k=0;k<LW0;k++){const x=Math.floor(LW0/2)+((k%2)?-1:1)*Math.ceil(k/2);if(x<5||x>LW0-7)continue;if([x-1,x,x+1,x+2].every(c=>tb.m[13][c]===1&&tb.m[12][c]===0&&tb.m[11][c]===0)&&avoid.every(a=>Math.abs(a-x)>4)&&!(tb.arena&&x>=tb.arena.door-2&&x<=tb.arena.door+31))return x;}return 4;};
+ if(au)r.ux=pick();if(ad)r.dx=pick();const ob=r.build,ux=au?r.ux:null,dx=ad?r.dx:null,cr=r.carveR;
+ r.build=b=>{ob(b);const x0=b.x;b.x=0;if(ux!=null)F(b,ux,0,ux+1,12,8);if(dx!=null){F(b,dx,9,dx+1,14,8);}if(cr){F(b,x0-3,8,x0-1,12,0);F(b,x0-3,13,x0-1,14,1);}b.x=x0;};});
 ROOMS.forEach((r,i)=>{const b=B(r.w);r.build(b);r.len=b.x;r.nGems=b.gems.length;r.nEnt=b.ents.length;
  if(r.doors){const used=[];r.doors.forEach(d=>{let best=null;for(let x=4;x<b.x-4;x++){if([x-1,x,x+1].every(c=>b.m[13][c]===1&&b.m[12][c]===0&&b.m[11][c]===0&&b.m[10][c]===0)&&(r.station==null||Math.abs(x-r.station)>3)&&!used.some(u=>Math.abs(u-x)<4)&&(r.shaftX==null||Math.abs(x-r.shaftX)>3)){best=x;break;}}d.x=best!=null?best:3;used.push(d.x);
   if(d.req&&typeof d.req==='string'){const k=d.req;d.reqK=k;d.reqT=[LT('DERROTE ','DEFEAT ')+BOSSN[k][0],'DEFEAT '+BOSSN[k][1]];d.req=()=>!!(save.ex.bosses&&save.ex.bosses[k]);}});}});
@@ -2320,7 +2336,7 @@ function render(){
  const ox=shake?rnd(-shake,shake):0,oy=shake?rnd(-shake,shake):0;
  drawBG(pal);
  ctx.save();ctx.translate(Math.round(-cam.x+ox),Math.round(-cam.y+oy));
- drawTiles(pal);drawHints();drawCPs();drawDoor(pal);drawStation(pal);drawRoomDoors(pal);drawGems();drawCrushers(pal);
+ drawDeco(pal);drawTiles(pal);drawHints();drawCPs();drawDoor(pal);drawStation(pal);drawRoomDoors(pal);drawGems();drawCrushers(pal);
  for(const e of ents)if(e.alive)drawEnemy(e);
  if(L.def&&L.def.marble)drawMarble();drawBoss();drawArqFx();drawWaves();drawGhosts();drawGhostRun();drawPlayer();drawPowers();drawOrbs();drawItems();drawFx();drawPrompt();
  ctx.restore();
@@ -2428,7 +2444,8 @@ function startExplore(){ensureAudio();save.ex.started=true;game=newExploreGame()
 function loadRoom(id,arr){if(!ROOMS[id]){id=36;arr={x:2};}arr=arr||{};if(game){game.roomHazard=0;game.entryEdge=arr.edge||null;}const R=ROOMS[id],b=B(R.w);R.build(b);
  LW=b.x;map=b.m.map(r=>r.slice(0,LW));
  L={room:id,i:-1,def:R,world:R.w,pal:PAL[R.w],door:null,arena:b.arena,start:b.start,openL:!!R.left,openR:!!R.right,doors:R.doors||[],station:R.station!=null?R.station:null,explore:true,arenaDone:!!(b.arena&&save.ex.bosses[b.arena.type]),hole:R.down?[R.dx!=null?R.dx:R.shaftX,(R.dx!=null?R.dx:R.shaftX)+1]:null,items:[]};
- L.cp=b.cp.length?b.cp.map(id=>id?PALD[id]:null):null;
+ L.locks=[];for(const d of ['down','right','left','up']){const lk=R[d];if(lk&&lk.req&&!(save.ex.bosses&&save.ex.bosses[lk.req])){L.locks.push(d);if(d==='down'){const c=R.dx!=null?R.dx:R.shaftX;F0(c,9,c+1,12,0);F0(c,13,c+1,14,1);L.hole=null;b.hints.push([c,10,[LT('LACRADO','SEALED'),LT('DERROTE ','DEFEAT ')+tr(BOSSN[lk.req][0])]]);}if(d==='right'){L.openR=false;F0(LW-1,0,LW-1,12,1);b.hints.push([LW-4,9,[LT('LACRADO','SEALED'),LT('DERROTE ','DEFEAT ')+tr(BOSSN[lk.req][0])]]);}}}
+ L.deco=b.deco;L.cp=b.cp.length?b.cp.map(id=>id?PALD[id]:null):null;
  L.gorbs=b.gorbs.map(([tx,ty,d])=>({x:tx*T+T/2,y:ty*T+T/2,d:d||0}));
  for(const it of (R.items||[]))if(!has(it.sk))L.items.push({sk:it.sk,x:it.x==='end'?((R.mirror?5:LW-6)*T+T/2):it.x*T+T/2,y:it.x==='end'?12*T+T/2-6:it.row*T+T/2});
  if(L.arenaDone&&R.bossSkill&&!has(R.bossSkill))L.items.push({sk:R.bossSkill,x:(L.arena.door+15)*T,y:FY-30});
