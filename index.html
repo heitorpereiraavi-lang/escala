@@ -81,11 +81,12 @@ function wrapText(s,n){s=tr(s);const out=[];let line='';for(const w of s.split('
 /* ================= audio ================= */
 let AC=null,NB=null,soundOn=true,MASTER=null,SFXB=null,MUSB=null,REV=null,AMB=null;
 function makeIR(sec){const len=AC.sampleRate*sec|0,b=AC.createBuffer(2,len,AC.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2);}return b;}
-function initBuses(){MASTER=AC.createGain();MASTER.gain.value=.9;const comp=AC.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=4;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.2;MASTER.connect(comp);comp.connect(AC.destination);
- REV=AC.createConvolver();REV.buffer=makeIR(2.2);const rg=AC.createGain();rg.gain.value=.5;REV.connect(rg);rg.connect(MASTER);
- SFXB=AC.createGain();SFXB.gain.value=2.6;SFXB.connect(MASTER);const sr=AC.createGain();sr.gain.value=.16;SFXB.connect(sr);sr.connect(REV);
- MUSB=AC.createGain();MUSB.gain.value=.5;MUSB.connect(MASTER);const mr=AC.createGain();mr.gain.value=.45;MUSB.connect(mr);mr.connect(REV);}
-function ensureAudio(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();const len=Math.floor(AC.sampleRate*.5);NB=AC.createBuffer(1,len,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;initBuses();}if(AC.state==='suspended')AC.resume();}catch(e){}}
+let MUSO=null;
+function initBuses(){const fim=AC.createWaveShaper(),n=2049,c=new Float32Array(n);for(let i=0;i<n;i++){const x=(i/(n-1)*2-1)*2,a=Math.abs(x);c[i]=Math.sign(x)*(a<.7?a:.7+.29*Math.tanh((a-.7)/.29));}fim.curve=c;fim.connect(AC.destination);const meio=AC.createGain();meio.gain.value=.5;meio.connect(fim);
+ MUSO=AC.createGain();MUSO.gain.value=.9;MUSO.connect(meio);MASTER=AC.createGain();MASTER.gain.value=.9;const comp=AC.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=4;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.2;MASTER.connect(comp);comp.connect(meio);
+ REV=AC.createConvolver();REV.buffer=makeIR(1.6);const rg=AC.createGain();rg.gain.value=.5;REV.connect(rg);rg.connect(meio);
+ SFXB=AC.createGain();SFXB.gain.value=2.6;SFXB.connect(MASTER);const sr=AC.createGain();sr.gain.value=.16;SFXB.connect(sr);sr.connect(REV);}
+function ensureAudio(){try{if(!AC){{const Q=window.AudioContext||window.webkitAudioContext;try{AC=new Q({latencyHint:.03});}catch(e){AC=new Q();}}const len=Math.floor(AC.sampleRate*.5);NB=AC.createBuffer(1,len,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;initBuses();}if(AC.state==='suspended')AC.resume();}catch(e){}}
 let essPitch=0;
 /* ================= som novo: efeitos calculados amostra por amostra =================
    Cada efeito vira uma gravação curta (Float32Array). O jogo guarda e só toca, então pesa menos que osciladores ao vivo. */
@@ -303,7 +304,15 @@ S.arquiteto={n:'O Arquiteto',boss:1,hum:1,d:'Sinos, coro e piano de cauda. O tem
  if(o.hi){o.p('pele',56,0,1,.85);[1.5,2,3,3.5].forEach((q,i)=>o.p('pele',61+i%2*2,q,1,.46,i%2?.3:-.2));[1,3].forEach(q=>o.p('mao',60,q,1,.32));arp(o,'harpa',at(c,62),.25,.22,{pt:[0,1,2,3,4,3,2,1],d:.8});[0,1,2,3].forEach(q=>o.p('arco',c.b+12,q,.5,.34));}}};
 /* espalha as notas do compasso `bar`; add(sample, tempo, duração, volume, lado, sustentado) */
 function bar(k,b,hi,add){const s=S[k],bpm=hi&&s.bpm2||s.bpm,sp=60/bpm;s.play({bar:b%s.len,m:s.m,hi,p(i,n,at,d,v,pan){const h=s.hum?(Math.random()-.45)*.022:0;add(i,n,Math.max(0,at*sp+h),d*sp,v*(MIX[i]||1)*(s.hum?.86+Math.random()*.26:1),pan||0);}});return s.m*sp;}
-return {S,chave,gerar,precisa,bar};
+/* mistura um compasso inteiro: camada calma e camada de luta, em estéreo, já na taxa do aparelho */
+const pronto={};
+function pega(id){if(!pronto[id]){const [,k,b,v]=id.split(':');pronto[id]=gerar(k,+b,+v);}return pronto[id];}
+function mistura(k,b,hi,sr){const boss=S[k].boss,ev=[];let base=0,dur=0;if(boss)dur=bar(k,b,hi,(...a)=>ev.push(a));else{bar(k,b,0,()=>base++);let j=0;dur=bar(k,b,1,(...a)=>{a.push(j++>=base?1:0);ev.push(a);});}
+ const q=ev.map(([i,n,at,d,v,p,c])=>{const s=chave(i,n),D=s.sus?d:max(d,.1)+.5,f=pega(s.id);return {f,r:s.r*(f.sr||SR)/sr,at,D,a:s.sus?min(.09,d*.25):.002,l:v*Math.cos((max(-1,min(1,p))+1)*Math.PI/4),g:v*Math.sin((max(-1,min(1,p))+1)*Math.PI/4),c:c?1:0};});
+ let fim=dur;for(const x of q)fim=max(fim,x.at+min(x.D+.35,x.f.length/x.r/sr));const N=Math.ceil(fim*sr)+8,o=[new Float32Array(N),new Float32Array(N)];if(!boss)o.push(new Float32Array(N),new Float32Array(N));
+ for(const x of q){const A=o[x.c*2],B2=o[x.c*2+1],f=x.f,i0=x.at*sr|0,n=min(N-i0,(x.D+.35)*sr|0,(f.length-2)/x.r|0),na=x.a*sr,nd=x.D*sr,nr=.35*sr;let ps=0;for(let i=0;i<n;i++){const j=ps|0,s=f[j]+(f[j+1]-f[j])*(ps-j),e=(i<na?i/na:1)*(i>nd?1-(i-nd)/nr:1),w=s*e;A[i0+i]+=w*x.l;B2[i0+i]+=w*x.g;ps+=x.r;}}
+ return {dur,o};}
+return {S,chave,gerar,precisa,bar,mistura,pega};
 };
 const MUSN=MUS_F(SND);
 
@@ -312,13 +321,20 @@ const FXV={passo:3,acerto:3,golpe:2,pedra:2,pouso:2,vidro:2,defesa:2,forja:3,bol
 const AB={};let AW=null,awQ=[],awOn=0,FXN=null;const awCb={};
 /* fila: 'f:som:tamanho:variação:mundo'. O trabalhador faz uma por vez, na ordem */
 function awDone(id,f){awOn=0;delete awCb[id];if(f)AB[id]=f;awNext();}
-function awRender(id){const [t,k,z,v,w]=id.split(':');return t==='m'?MUSN.gerar(k,+z,+v):SND.get(k,+z,+v,+w);}
+function awRender(id){const [t,k,z,v,w]=id.split(':');return SND.get(k,+z,+v,+w);}
 function awNext(){if(awOn||!awQ.length)return;const id=awQ.shift();if(AB[id]){awNext();return;}awOn=1;if(AW)AW.postMessage(id);else setTimeout(()=>{let f=null;try{f=awRender(id);}catch(e){}awDone(id,f);},30);}
-function awAsk(ids,front){const l=ids.filter(i=>!AB[i]&&!awCb[i]);for(const i of l)awCb[i]=1;if(front){const s=new Set(ids);awQ=ids.filter(i=>!AB[i]).concat(awQ.filter(i=>!s.has(i)));}else awQ=awQ.concat(l);awNext();}
-function awInit(){try{const src='const SND=('+SND_F+')();const MUSN=('+MUS_F+')(SND);const awRender='+awRender+';onmessage=e=>{let f=null;try{f=awRender(e.data);var r=f&&f.sr;if(f)f=new Float32Array(f);}catch(x){}postMessage([e.data,f,r],f?[f.buffer]:[]);};';
-  AW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));AW.onmessage=e=>{const f=e.data[1];if(f&&e.data[2])f.sr=e.data[2];awDone(e.data[0],f);};AW.onerror=()=>{AW=null;awOn=0;awNext();};}catch(e){AW=null;}
- const a=[],b=[];for(const k in SND.FX)for(const z of FXZ.includes(k)?[1,0,2]:[1])for(const w of k==='passo'?[1,2,3,4,5]:[1])for(let v=0;v<(FXV[k]||1);v++)(v||(w>1)?b:a).push(['f',k,z,v,w].join(':'));awAsk(a.slice(0,14).concat(MUSN.precisa('menu'),a.slice(14),b));}
-function awBuf(id){const f=AB[id];if(!f)return null;if(f.getChannelData)return f;const b=AC.createBuffer(1,f.length,f.sr||SND.SR);b.copyToChannel(f,0);return AB[id]=b;}
+function awAsk(ids){for(const i of ids)if(!AB[i]&&!awCb[i]){awCb[i]=1;awQ.push(i);}awNext();}
+/* compassos de música: pedido {k,b,hi,sr,n}; volta {n,dur,o} */
+let barCb=null;
+function barAsk(m){if(AW)AW.postMessage(m);else setTimeout(()=>{let r=null;try{r=MUSN.mistura(m.k,m.b,m.hi,m.sr);}catch(e){}if(barCb&&r)barCb(m.n,r.dur,r.o);},10);}
+/* adianta os instrumentos de uma música, um por vez, só quando não há mais nada a fazer */
+const musAd={};function musAdianta(k){if(musAd[k]||!AW)return;musAd[k]=1;AW.postMessage({ad:k});}
+function awInit(){const TRAB=()=>{const fila=[];let on=0;const anda=()=>{on=0;const i=fila.shift();if(i){try{MUSN.pega(i);}catch(e){}if(fila.length){on=1;setTimeout(anda,12);}}};
+   onmessage=e=>{const d=e.data;if(typeof d==='string'){let f=null;try{f=new Float32Array(awRender(d));}catch(x){}postMessage([d,f],f?[f.buffer]:[]);}else if(d.ad){fila.push(...MUSN.precisa(d.ad));if(!on){on=1;setTimeout(anda,12);}}else{try{const r=MUSN.mistura(d.k,d.b,d.hi,d.sr);postMessage({n:d.n,dur:r.dur,o:r.o},r.o.map(x=>x.buffer));}catch(x){postMessage({n:d.n,dur:0});}}};};
+ try{const src='const SND=('+SND_F+')();const MUSN=('+MUS_F+')(SND);'+awRender+';('+TRAB+')();';
+  AW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));AW.onmessage=e=>{const d=e.data;if(Array.isArray(d))awDone(d[0],d[1]);else if(barCb&&d.dur)barCb(d.n,d.dur,d.o);};AW.onerror=()=>{AW=null;awOn=0;awNext();if(cur)cur.ped=0;};}catch(e){AW=null;}
+ const a=[],b=[];for(const k in SND.FX)for(const z of FXZ.includes(k)?[1,0,2]:[1])for(const w of k==='passo'?[1,2,3,4,5]:[1])for(let v=0;v<(FXV[k]||1);v++)(v||(w>1)?b:a).push(['f',k,z,v,w].join(':'));awAsk(a.concat(b));}
+function awBuf(id){const f=AB[id];if(!f)return null;if(f.getChannelData)return f;const b=AC.createBuffer(1,f.length,SND.SR);b.copyToChannel(f,0);return AB[id]=b;}
 function fxBus(){if(FXN||!AC)return FXN;FXN=AC.createGain();FXN.gain.value=.85;FXN.connect(MASTER);const s=AC.createGain();s.gain.value=.12;FXN.connect(s);s.connect(REV);return FXN;}
 const fxLast={};let fxLive=0;
 /* q: vol, rate, gap (tempo mínimo entre dois iguais), v (variação fixa), fix (sem mudar a afinação) */
@@ -347,24 +363,25 @@ let musKey='map',musResume=null,PREV=null;
 function setMusic(k){musKey=k||null;}
 function bst(){if(PREV)return PREV;return {phase:typeof boss!=='undefined'&&boss?boss.phase:1};}
 const MK={map:'menu',w1:'ruinas',w2:'cristais',w3:'forja',w4:'nucleo',w5:'alem',w6:'nucleo',b_colosso:'colosso',b_mariposa:'mariposa',b_reflexo:'reflexo',b_nucleo:'nucleoc',b_arquiteto:'arquiteto'};
-const musNeed={},needOf=k=>musNeed[k]||(musNeed[k]=MUSN.precisa(k)),musReady=k=>needOf(k).every(i=>AB[i]);
-let MUN=null,cur=null,lutaT=0,musPre=0;
-function musBus(){if(MUN||!AC)return MUN;MUN=AC.createGain();MUN.gain.value=0;MUN.connect(MASTER);const s=AC.createGain();s.gain.value=.3;MUN.connect(s);s.connect(REV);return MUN;}
+let MUN=null,cur=null,lutaT=0,barN=0;
+function musBus(){if(MUN||!AC)return MUN;MUN=AC.createGain();MUN.gain.value=0;MUN.connect(MUSO);const s=AC.createGain();s.gain.value=.3;MUN.connect(s);s.connect(REV);return MUN;}
 function musStop(tc){if(!cur)return;const c=cur;cur=null;c.g.gain.setTargetAtTime(0,AC.currentTime,tc);for(const s of c.v)try{s.stop(AC.currentTime+tc*6);}catch(e){}setTimeout(()=>{try{c.g.disconnect();c.l.disconnect();}catch(e){}},tc*7000+500);}
-function musStart(k){const g=AC.createGain(),l=AC.createGain();g.connect(musBus());l.gain.value=0;l.connect(g);cur={k,g,l,bar:0,t:AC.currentTime+.12,v:new Set()};}
-function musNote(c,bus,i,n,t,d,v,pan){const q=MUSN.chave(i,n),b=awBuf(q.id);if(!b)return;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;s.playbackRate.value=q.r;const D=q.sus?d:Math.max(d,.1)+.5,a=q.sus?Math.min(.09,d*.25):.002;t=Math.max(t,AC.currentTime+.004);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.setValueAtTime(v,t+D);g.gain.linearRampToValueAtTime(0,t+D+.35);s.connect(g);
- if(pan&&AC.createStereoPanner){const p2=AC.createStereoPanner();p2.pan.value=Math.max(-1,Math.min(1,pan));g.connect(p2);p2.connect(bus);}else g.connect(bus);s.start(t);s.stop(t+D+.4);c.v.add(s);s.onended=()=>c.v.delete(s);}
+/* q = compassos prontos; bar = próximo a pedir; ped = quantos ainda não voltaram */
+function musNew(k,hi){const g=AC.createGain(),l=AC.createGain();g.connect(musBus());l.gain.value=0;l.connect(g);return {k,hi,g,l,bar:0,ped:0,t:0,q:[],w:{},v:new Set()};}
+function musPed(c){while(c.ped+c.q.length<3){const n=++barN;c.w[n]=c.bar;c.ped++;barAsk({k:c.k,b:c.bar++,hi:c.hi,sr:AC.sampleRate,n});}}
+let prox=null;barCb=(n,dur,o)=>{for(const c of [cur,prox])if(c&&c.w[n]!=null){c.q.push({b:c.w[n],dur,o});delete c.w[n];c.ped--;c.q.sort((x,y)=>x.b-y.b);}};
+function musPlay(c,r){const T=c.t;for(let z=0;z<r.o.length;z+=2){const b=AC.createBuffer(2,r.o[z].length,AC.sampleRate);b.copyToChannel(r.o[z],0);b.copyToChannel(r.o[z+1],1);const s=AC.createBufferSource();s.buffer=b;s.connect(z?c.l:c.g);s.start(T);c.v.add(s);s.onended=()=>{c.v.delete(s);s.disconnect();};}c.t+=r.dur;}
 function luta(){if(PREV)return !!PREV.luta;if(!game||game.state!=='play'||!L||!p)return false;const t=AC.currentTime;if(ents.some(e=>e.alive&&!e.minion&&e.st!=='rest'&&Math.abs(e.x-p.x)<280&&Math.abs(e.y-p.y)<150))lutaT=t+4;return t<lutaT;}
 function fanfare(){SFX.win();}
 function musicTick(){ambTick();if(!AC||!MASTER)return;const now=AC.currentTime;musBus();if(!soundOn){MUN.gain.setTargetAtTime(0,now,.1);musStop(.1);return;}
  if(!musKey&&musResume&&now>musResume.at){setMusic(musResume.key);musResume=null;}
  const k=musKey?MK[musKey]:null,st=typeof game!=='undefined'&&game?game.state:'';if(!k){musStop(.35);return;}
- if(!cur||cur.k!==k){if(musReady(k)){musStop(MUSN.S[k].boss?.12:.5);musStart(k);}else{if(musPre!==k){musPre=k;awAsk(needOf(k),true);}if(MUSN.S[k].boss)musStop(.3);}}
- else if(!awQ.length&&!awOn&&L&&L.explore&&L.world>=1&&L.world<=5){/* sem nada na fila: adianta a música do chefe desta região */const b=['colosso','mariposa','reflexo','nucleoc','arquiteto'][L.world-1];if(!musReady(b))awAsk(needOf(b));else if(L.world<5){const w=MK['w'+(L.world+1)];if(!musReady(w))awAsk(needOf(w));}}
- if(!cur)return;const s=MUSN.S[cur.k];MUN.gain.setTargetAtTime((s.boss?.56:.68)*(st==='pause'||st==='dead'?.45:1),now,.25);if(!s.boss)cur.l.gain.setTargetAtTime(luta()?1:0,now,.45);
- if(cur.t<now-.3)cur.t=now+.05;
- while(cur.t<now+.7){const c=cur,b=c.bar++,T=c.t;if(s.boss)c.t+=MUSN.bar(c.k,b,bst().phase===2?1:0,(i,n,at,d,v,q)=>musNote(c,c.g,i,n,T+at,d,v,q));
-  else{let base=0,j=0;MUSN.bar(c.k,b,0,()=>base++);c.t+=MUSN.bar(c.k,b,1,(i,n,at,d,v,q)=>musNote(c,j++<base?c.g:c.l,i,n,T+at,d,v,q));}}}
+ const s=MUSN.S[k],hi=s.boss&&bst().phase===2?1:0;
+ if(!cur||cur.k!==k){if(!prox||prox.k!==k){prox=musNew(k,hi);musPed(prox);if(s.boss)musStop(.3);}else if(prox.q.length>1||(prox.q.length&&!cur)){musStop(s.boss?.12:.5);cur=prox;prox=null;cur.t=now+.12;}else musPed(prox);if(!cur)return;}else prox=null;
+ const c=cur,sc=MUSN.S[c.k];MUN.gain.setTargetAtTime((sc.boss?.56:.68)*(st==='pause'||st==='dead'?.45:1),now,.25);if(!sc.boss)c.l.gain.setTargetAtTime(luta()?1:0,now,.45);
+ /* fase 2: joga fora o que ainda não tocou e pede de novo, mais rápido */if(sc.boss&&c.k===k&&c.hi!==hi){c.hi=hi;const m=[...Object.values(c.w),...c.q.map(r=>r.b)];if(m.length)c.bar=Math.min(...m);c.w={};c.q=[];c.ped=0;}
+ if(c.k===k)musPed(c);while(c.q.length&&c.t<now+.45&&(!Object.keys(c.w).length||Math.min(...Object.values(c.w))>c.q[0].b)){if(c.t<now+.02)c.t=now+.06;musPlay(c,c.q.shift());}
+ if(!awQ.length&&!awOn&&L&&L.explore&&L.world>=1&&L.world<=5){musAdianta(['colosso','mariposa','reflexo','nucleoc','arquiteto'][L.world-1]);if(L.world<5)musAdianta(MK['w'+(L.world+1)]);}}
 document.addEventListener('visibilitychange',()=>{if(!AC)return;try{if(document.hidden)AC.suspend();else AC.resume();}catch(e){}});
 
 /* ================= input ================= */
@@ -3643,7 +3660,7 @@ function drawTitle(){
  drawHeroSkin(70,225,SZ[1].w*1.3,SZ[1].h*1.3,'#5a1a3a',-1,1,1,titleT,false,true,{head:'#1a0a1a',eye:'#ff3355',acc:'handles',alpha:.5});
  if(!isTouch)txt(LT('↑ ↓ ESCOLHER · ENTER CONFIRMAR','↑ ↓ CHOOSE · ENTER CONFIRM'),W/2,232,'rgba(244,234,213,.35)',8);
  {const fz=endCount(save.endings);if(fz)txt(LT('FINAIS ','ENDINGS ')+fz+'/5',W-8,8,'#ffd166',8,'right');}
- txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V89',W/2,252,'rgba(244,234,213,.3)',8);
+ txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V90',W/2,252,'rgba(244,234,213,.3)',8);
  button(4,250,100,16,LT('APAGAR TUDO','ERASE ALL'),()=>{game={state:'wipe',step:0,t:0,choice:1,typed:'',err:0};SFX.deny();},'#ff7a8a',false);
 }
 function nodePos(i){const w=Math.floor(i/4),k=i%4;return {x:170+k*80,y:46+w*38};}
