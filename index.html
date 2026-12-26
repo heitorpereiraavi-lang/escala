@@ -1087,6 +1087,29 @@ function runRoom(id){return b=>{const R=ROOMS[id],len=R.len,r=rng32((Math.imul(r
  pk.forEach(([x,y])=>E(b,mix[Math.floor(r()*mix.length)],x,y));for(let i=0;i<nf;i++)E(b,'f',10+Math.floor(r()*(len-20)),5+Math.floor(r()*2));
  b.x+=len;};}
 ROOMS.forEach((r,i)=>{if(i>=40&&i<72&&!r.edit){r.gen=true;r.build=runRoom(i);}});
+/* salas compridas do caminho principal: cada trecho feito à mão continua inteiro, com chão livre dos dois lados,
+   mas a ordem e o lado deles mudam com a semente. Entrada, saída, poços e portas ficam no lugar. */
+const MIXED=[0,1,4,8,9,10,14,15,16,20,21,22,31,32,35,36];
+function mixRoom(id,build){return b=>{const R=ROOMS[id];let X=b.x;const cs=new Set([0]);Object.defineProperty(b,'x',{configurable:true,enumerable:true,get:()=>X,set:v=>{if(v>X)cs.add(v);X=v;}});build(b);const len=X;Object.defineProperty(b,'x',{configurable:true,enumerable:true,writable:true,value:len});
+ const cut=[...cs].map(c=>R.mirror?len-c:c).concat(0,len).filter((c,i,l)=>c>=0&&c<=len&&l.indexOf(c)===i).sort((a,c)=>a-c),r=rng32((Math.imul(roomSeed(id),41)+id*6101)|0),m=b.m,shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+ const an=[R.ux,R.dx,R.station,R.shaftX].concat((R.doors||[]).map(d=>d.x)).filter(v=>v!=null),rough=v=>v===1||v===2||v===9||v===10||hazard(v);
+ const sg=[];for(let i=0;i<cut.length-1;i++){const a=cut[i],c=cut[i+1];let o=false;for(let x=a;x<c;x++){if(m[13][x]!==1||m[14][x]!==1)o=true;for(let y=3;y<13;y++)if(rough(m[y][x]))o=true;}
+  sg.push({a,c,o,pin:a<9||c>len-9||an.some(q=>q+3>=a&&q-2<c),hint:b.hints.some(h=>h[0]>=a&&h[0]<c)});}
+ /* junta obstáculos vizinhos e o aviso com o obstáculo que ele explica */
+ const tk=[];for(const s of (R.mirror?sg.slice().reverse():sg)){const l=tk[tk.length-1];if(l&&((l.o&&s.o)||(l.hint&&!l.o&&s.o&&(!l.pin||id<5)))){l.a=Math.min(l.a,s.a);l.c=Math.max(l.c,s.c);l.pin=l.pin||s.pin;l.o=true;l.fix=l.fix||l.hint;}else tk.push(s);}
+ if(R.mirror)tk.reverse();
+ /* sala com esconderijo: sorteia de novo até sobrar lugar para ele */
+ let out,mv,own,nm;for(let tr=0;tr<30;tr++){out=[];for(let i=0;i<tk.length;){if(tk[i].pin){out.push(tk[i++]);continue;}let j=i;while(j<tk.length&&!tk[j].pin)j++;const g=tk.slice(i,j),O=shuf(g.filter(q=>q.o)),F=shuf(g.filter(q=>!q.o));for(const q of g)out.push(q.o?O.pop():F.pop());i=j;}
+ let at=0;for(const q of out){q.n=at;at+=q.c-q.a;q.f=q.o&&!q.pin&&!q.fix&&!b.shafts.some(s=>s[0]>=q.a&&s[0]<q.c)&&r()<.5;}
+ own=x=>out.find(q=>x>=q.a&&x<q.c);mv=x=>{const q=own(x);return q?q.n+(q.f?q.c-1-x:x-q.a):x;};nm=m.map(l=>l.slice());for(const q of out)for(let x=q.a;x<q.c;x++){const t=mv(x);for(let y=0;y<LH;y++)nm[y][t]=m[y][x];}
+  if(!NOOKS[id])break;const us=new Set();for(const c of b.crush){const x=mv(Math.floor(c.x/T));for(let q=x-5;q<=x+6;q++)us.add(q);}for(const [x0,w] of b.shafts){const x=mv(x0);for(let q=x-2;q<=x+w+2;q++)us.add(q);}for(const x of b.cps)for(let q=-3;q<4;q++)us.add(mv(x)+q);if(findSpot(nm,len,R,9,5,len>>1,us)>=0)break;}
+ b.m=nm;b.ents=b.ents.map(([t,x,y])=>[t,mv(x),y]);b.gems=b.gems.map(([x,y])=>[mv(x),y]);b.hints=b.hints.map(([x,y,l])=>[mv(x),y,l]);b.cps=b.cps.map(mv);b.deco=b.deco.map(([k,x,y])=>[k,mv(x),y]);b.shafts=b.shafts.map(([x,w,q])=>[mv(x),w,q]);b.start=mv(b.start);
+ b.crush=b.crush.map(c=>{const q=own(Math.floor(c.x/T));return {ph:c.ph,x:q.f?(q.n+q.c-2)*T-c.x:c.x+(q.n-q.a)*T};});
+ /* plataformas finas novas em até 2 trechos abertos */
+ let n=NOOKS[id]?2:0;for(const q of shuf(out.filter(q=>!q.o&&!q.pin&&q.c-q.a>=11))){if(n>1||r()<.35)continue;const w=q.c-q.a;let free=true;for(let x=q.n;x<q.n+w;x++)for(let y=2;y<13;y++)if(nm[y][x])free=false;if(!free)continue;n++;const x0=q.n+Math.floor(r()*(w-10)),k=Math.floor(r()*3);
+  for(const [dx,y,l] of [[[0,10,3],[4,8,3],[8,6,3]],[[0,10,3],[3,8,7]],[[0,6,3],[4,8,3],[8,10,3]]][k])for(let x=0;x<l;x++)nm[y][x0+dx+x]=6;}
+};}
+for(const i of MIXED)ROOMS[i].build=mixRoom(i,ROOMS[i].build);
 /* salas fixas: os tipos de inimigo variam, menos onde a sala ensina um tipo */
 const TEACH=new Set([0,4,9,10,15,20]);
 function runType(id,t,k,R){if(t==='f'||R.edit||R.gen||R.secret||(TEACH.has(id)&&k<3))return R.edit||R.gen?TYPEMAP[t]:eType(t,k);const m=PED_MIX[R.w]||'watsw';return TYPEMAP[m[hash(roomSeed(id)%99991+id*97,k)%m.length]];}
@@ -3470,7 +3493,7 @@ function drawTitle(){
  drawHeroSkin(70,225,SZ[1].w*1.3,SZ[1].h*1.3,'#5a1a3a',-1,1,1,titleT,false,true,{head:'#1a0a1a',eye:'#ff3355',acc:'handles',alpha:.5});
  if(!isTouch)txt(LT('↑ ↓ ESCOLHER · ENTER CONFIRMAR','↑ ↓ CHOOSE · ENTER CONFIRM'),W/2,232,'rgba(244,234,213,.35)',8);
  {const fz=endCount(save.endings);if(fz)txt(LT('FINAIS ','ENDINGS ')+fz+'/5',W-8,8,'#ffd166',8,'right');}
- txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V86',W/2,252,'rgba(244,234,213,.3)',8);
+ txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V87',W/2,252,'rgba(244,234,213,.3)',8);
  button(4,250,100,16,LT('APAGAR TUDO','ERASE ALL'),()=>{game={state:'wipe',step:0,t:0,choice:1,typed:'',err:0};SFX.deny();},'#ff7a8a',false);
 }
 function nodePos(i){const w=Math.floor(i/4),k=i%4;return {x:170+k*80,y:46+w*38};}
