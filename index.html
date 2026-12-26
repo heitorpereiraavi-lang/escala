@@ -1074,7 +1074,8 @@ let L=null,map,LW,pshots=[],allies=[],ents,cps,gems,hints,boss,waves,pwaves,orbs
 let cam={x:0,y:60},shake=0,hitstop=0,flash=0,flashCol='255,80,100';
 let game={state:'title',t:0},sel=Math.min(save.unlocked,LEVELS.length-1),tsel=0,titleT=0,pauseSel=0;
 
-function tileAt(tx,ty){if(ty>=LH)return (L&&L.hole&&tx>=L.hole[0]&&tx<=L.hole[1])?0:1;if(tx<0||tx>=LW)return (L&&((tx<0&&L.openL)||(tx>=LW&&L.openR))&&ty<13)?0:1;if(ty<0)return 0;return map[ty][tx];}
+let FOE=false;const isFoe=o=>o.kby!==undefined&&o.hx!==undefined;
+function tileAt(tx,ty){if(FOE&&(tx<1||tx>=LW-1||(ty>=13&&L&&L.hole&&tx>=L.hole[0]&&tx<=L.hole[1])))return 1;if(ty>=LH)return (L&&L.hole&&tx>=L.hole[0]&&tx<=L.hole[1])?0:1;if(tx<0||tx>=LW)return (L&&((tx<0&&L.openL)||(tx>=LW&&L.openR))&&ty<13)?0:1;if(ty<0)return 0;return map[ty][tx];}
 let BREATH=true;
 let VEIL=false;
 const gateT=v=>v===16||(v===17&&!VEIL)||v===18||v===19||v===20;
@@ -1083,8 +1084,8 @@ const floorish=v=>v===1||v===2||v===5||v===6||gateT(v)||(v===9&&BREATH)||(v===10
 const hazard=v=>v===3||v===4||v===12;
 function rectSolid(x,y,w,h){const x0=Math.floor(x/T),x1=Math.floor((x+w-.001)/T),y0=Math.floor(y/T),y1=Math.floor((y+h-.001)/T);
  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++)if(solid(tileAt(tx,ty)))return true;return false;}
-function moveX(o,dx){o.x+=dx;if(rectSolid(o.x,o.y,o.w,o.h)){if(dx>0)o.x=Math.floor((o.x+o.w)/T)*T-o.w;else o.x=(Math.floor(o.x/T)+1)*T;return true;}return false;}
-function moveY(o,dy,noOneWay){const oldB=o.y+o.h;o.y+=dy;
+function moveX(o,dx){if(!FOE&&isFoe(o)){FOE=true;const r=moveX(o,dx);FOE=false;return r;}o.x+=dx;if(rectSolid(o.x,o.y,o.w,o.h)){if(dx>0)o.x=Math.floor((o.x+o.w)/T)*T-o.w;else o.x=(Math.floor(o.x/T)+1)*T;return true;}return false;}
+function moveY(o,dy,noOneWay){if(!FOE&&isFoe(o)){FOE=true;const r=moveY(o,dy,noOneWay);FOE=false;return r;}const oldB=o.y+o.h;o.y+=dy;
  if(rectSolid(o.x,o.y,o.w,o.h)){if(dy>0){o.y=Math.floor((o.y+o.h)/T)*T-o.h;return 1;}o.y=(Math.floor(o.y/T)+1)*T;return -1;}
  if(dy>0&&!noOneWay){const ty=Math.floor((o.y+o.h-.001)/T),top=ty*T;
   if(oldB<=top+.5){const x0=Math.floor(o.x/T),x1=Math.floor((o.x+o.w-.001)/T);for(let tx=x0;tx<=x1;tx++)if(tileAt(tx,ty)===6){o.y=top-o.h;return 1;}}}
@@ -1401,14 +1402,14 @@ function updateCrushers(){for(const c of crush){const nb=crushBot(c);if(nb>=FY-1
 function fireOrb(x,y,tx,ty,sp,col,r){const d=Math.hypot(tx-x,ty-y)||1;orbs.push({x,y,vx:(tx-x)/d*sp,vy:(ty-y)/d*sp,r:r||4,col:col||'#ff6fae',life:5});}
 function updateEnemies(dt0){
  const pcx=p.x+p.w/2,pcy=p.y+p.h/2;
- for(const e of ents){if(!e.alive)continue;if(e.slowT>0)e.slowT-=dt0;const dt=dt0*(e.slowT>0?.5:1);if(e.stun>0){e.stun-=dt;e.kb=approach(e.kb||0,0,500*dt);e.x+=(e.kb||0)*dt;e.flash-=dt;continue;}if(e.burn>0){e.burn-=dt;e.burnT-=dt;if(Math.random()<.4)part(e.x+rnd(0,e.w),e.y+rnd(0,e.h),0,-40,.4,'#ff9f3a',2,0);if(e.burnT<=0){e.burnT=.7;DOT=true;damageEnemy(e,rr(e.burnD||1),0,true);DOT=false;evBurn(e);if(g3x(0,1,2)){p.lbN=(p.lbN||0)+1;if(p.lbN%5===0)evHeal(1);}if(!e.alive)continue;}}e.flash-=dt;e.t+=dt;const ex=e.x+e.w/2,ey=e.y+e.h/2;
+ for(const e of ents){if(!e.alive)continue;if(e.slowT>0)e.slowT-=dt0;const dt=dt0*(e.slowT>0?.5:1);if(e.stun>0){e.stun-=dt;e.kb=approach(e.kb||0,0,500*dt);if(e.type==='bomber')e.x=clamp(e.x+e.kb*dt,T,(LW-1)*T-e.w);else moveX(e,e.kb*dt);e.flash-=dt;continue;}if(e.burn>0){e.burn-=dt;e.burnT-=dt;if(Math.random()<.4)part(e.x+rnd(0,e.w),e.y+rnd(0,e.h),0,-40,.4,'#ff9f3a',2,0);if(e.burnT<=0){e.burnT=.7;DOT=true;damageEnemy(e,rr(e.burnD||1),0,true);DOT=false;evBurn(e);if(g3x(0,1,2)){p.lbN=(p.lbN||0)+1;if(p.lbN%5===0)evHeal(1);}if(!e.alive)continue;}}e.flash-=dt;e.t+=dt;const ex=e.x+e.w/2,ey=e.y+e.h/2;
   const dx=pcx-ex,dy=pcy-ey,adx=evHid()?9999:Math.abs(dx),ady=Math.abs(dy),toP=dx<0?-1:1,mul=e.spdMul||1;e.cd-=dt;e.guard=(e.guard||0)-dt;let dmg=2;
   if(e.type==='bomber'){
    const d=Math.hypot(dx,dy);let tx,ty;if(e.minion||d<250){tx=clamp(dx*2.2,-88,88)*mul;ty=clamp((pcy-92+Math.sin(e.t*3)*8-ey)*2,-80,80);}else{tx=(e.hx-e.x)*1.2;ty=(e.hy-e.y)*1.2+Math.sin(e.t*3)*20;}
    e.vx=approach(e.vx,tx,240*dt);e.vy=approach(e.vy,ty,260*dt);if(adx>4)e.dir=toP;
    if(e.tele>0){e.tele-=dt;if(e.tele<=0&&!solid(tileAt(Math.floor(ex/T),Math.floor((e.y+e.h+6)/T)))){orbs.push({x:ex,y:e.y+e.h+5,vx:e.vx*.4,vy:20,r:5,g:520,col:'#ff9f3a',life:6,bomb:true,src:'bomber'});SFX.shoot();}}
    else if(e.cd<=0&&adx<34&&dy>36&&dy<210){e.tele=.28;e.cd=(e.minion?2.8:2.1)/mul;}
-   e.x=clamp(e.x+(e.vx+e.kb)*dt,2,LW*T-e.w-2);e.y=Math.max(6,e.y+(e.vy+e.kby)*dt);e.kb=approach(e.kb,0,500*dt);e.kby=approach(e.kby,0,500*dt);
+   e.x=clamp(e.x+(e.vx+e.kb)*dt,T,(LW-1)*T-e.w);e.y=clamp(e.y+(e.vy+e.kby)*dt,6,FY-e.h);e.kb=approach(e.kb,0,500*dt);e.kby=approach(e.kby,0,500*dt);
   }else{
    e.vy=Math.min(e.vy+G*dt,700);let spd=0,safe=true;
    if(e.type==='lancer'){
@@ -2948,7 +2949,7 @@ function roomSnap(){if(!L||!L.explore||PRACTICE||!game||game.mode!=='explore'||L
  const o={s:save.ex.seed,d,h,b:L.brk||[],w:(L.wdrops||[]).filter(q=>!q.ch).map(q=>[q.w,Math.round(q.x),Math.round(q.y)])};save.ex.rs=save.ex.rs||{};if(d.length||o.b.length||o.w.length||Object.keys(h).length)save.ex.rs[L.room]=o;else delete save.ex.rs[L.room];}
 function roomBack(){L.exRef=save.ex;L.rsN=ents.filter(e=>e.uid).length;L.brk=[];for(const e of ents)e.x0=e.x;if(PRACTICE)return;const o=save.ex.rs&&save.ex.rs[L.room];if(!o)return;if(o.s!==save.ex.seed){delete save.ex.rs[L.room];return;}
  for(const [x,y] of o.b||[])if(map[y]&&map[y][x]===2){map[y][x]=0;L.brk.push([x,y]);}
- const dead=new Set(o.d||[]);ents=ents.filter(e=>!e.uid||!dead.has(+e.uid.split(':')[1]));for(const e of ents){const q=o.h&&o.h[+e.uid.split(':')[1]];if(!q)continue;e.hp=clamp(q[0],1,e.max);if(q[1]>0&&!rectSolid(q[1],q[2],e.w,e.h)&&!touchHazard({x:q[1],y:q[2],w:e.w,h:e.h})){e.x=q[1];e.y=q[2];}}
+ const dead=new Set(o.d||[]);ents=ents.filter(e=>!e.uid||!dead.has(+e.uid.split(':')[1]));for(const e of ents){const q=o.h&&o.h[+e.uid.split(':')[1]];if(!q)continue;e.hp=clamp(q[0],1,e.max);if(q[1]>=T&&q[1]+e.w<=(LW-1)*T&&q[2]+e.h<=FY+1&&!rectSolid(q[1],q[2],e.w,e.h)&&!touchHazard({x:q[1],y:q[2],w:e.w,h:e.h})){e.x=q[1];e.y=q[2];}}
  for(const [w,x,y] of o.w||[]){wDrop(w,x,y);const q=L.wdrops[L.wdrops.length-1];q.vx=0;q.vy=0;}}
 /* quem parou colado na entrada volta para o lugar dele, para não bater em quem acabou de entrar */
 function roomFar(){for(const e of ents)if(e.uid&&e.alive&&e.x0!=null&&Math.abs(e.x+e.w/2-p.x-p.w/2)<110&&Math.abs(e.y-p.y)<80&&Math.abs(e.x0-p.x)>Math.abs(e.x-p.x)){e.x=e.x0;e.y=e.hy;}}
