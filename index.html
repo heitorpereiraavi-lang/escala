@@ -1099,7 +1099,9 @@ ROOMS.forEach((r,i)=>{const b=B(r.w);r.build(b);r.len=b.x;r.nGems=b.gems.length;
   if(d.req&&typeof d.req==='string'){const k=d.req;d.reqK=k;d.reqT=[LT('DERROTE ','DEFEAT ')+BOSSN[k][0],'DEFEAT '+BOSSN[k][1]];d.req=()=>!!(save.ex.bosses&&save.ex.bosses[k]);}});}});
 ROOMS.forEach((r,i)=>{if(r.doors)r.doors.forEach(d=>{const tr0=ROOMS[d.to];d.toDoor=tr0.doors?Math.max(0,tr0.doors.findIndex(e=>e.to===i)):0;});});
 const PEDS=ROOMS.map((r,i)=>r.edit?i:-1).filter(i=>i>=0);
-{const own={};PEDS.forEach(i=>{ROOMS[i].area=i;own[i]=[i];});let prog=true;while(prog){prog=false;const order=PEDS.slice().sort((a,b)=>own[a].length-own[b].length);for(const pd of order){let got=-1;for(const i of own[pd]){for(const j of roomLinks(i))if(ROOMS[j].area==null&&!ROOMS[j].hidden){got=j;break;}if(got>=0)break;}if(got>=0){ROOMS[got].area=pd;own[pd].push(got);prog=true;}}}}
+/* área de cada pedestal: as salas que vêm antes dele no caminho; passou da sala dele, começa a área do próximo */
+const AREAS={3:[24,0,1,2,44,45,46],43:[40,41,42],7:[25,4,5,6],49:[47,48],13:[26,8,9,10,11,12,50,51,52],55:[53,54],19:[27,14,15,16,17,18,56,57,58],61:[59,60],30:[28,20,21,22,23,29,62,63,64],34:[39,31,32,33],66:[65],71:[67,68,35,36,37,70,69]};
+for(const a in AREAS)for(const i of [+a,...AREAS[a]])ROOMS[i].area=+a;
 const AREA_TOT={};ROOMS.forEach(r=>{if(r.area!=null)AREA_TOT[r.area]=(AREA_TOT[r.area]||0)+r.nEnt;});
 /* metroidvania: habilidades de caminho, barreiras e atalhos (depois do cálculo das áreas, para não mudar as porcentagens salvas) */
 const ABIL={
@@ -3769,7 +3771,7 @@ function drawTitle(){
  drawHeroSkin(70,225,SZ[1].w*1.3,SZ[1].h*1.3,'#5a1a3a',-1,1,1,titleT,false,true,{head:'#1a0a1a',eye:'#ff3355',acc:'handles',alpha:.5});
  if(!isTouch)txt(LT('↑ ↓ ESCOLHER · ENTER CONFIRMAR','↑ ↓ CHOOSE · ENTER CONFIRM'),W/2,232,'rgba(244,234,213,.35)',8);
  {const fz=endCount(save.endings);if(fz)txt(LT('FINAIS ','ENDINGS ')+fz+'/5',W-8,8,'#ffd166',8,'right');}
- txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V96',W/2,252,'rgba(244,234,213,.3)',8);
+ txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V97',W/2,252,'rgba(244,234,213,.3)',8);
  button(4,250,100,16,LT('APAGAR TUDO','ERASE ALL'),()=>{game={state:'wipe',step:0,t:0,choice:1,typed:'',err:0};SFX.deny();},'#ff7a8a',false);
 }
 function nodePos(i){const w=Math.floor(i/4),k=i%4;return {x:170+k*80,y:46+w*38};}
@@ -4143,13 +4145,14 @@ function drawCClear(){ctx.fillStyle='rgba(6,5,14,.82)';ctx.fillRect(0,0,W,H);txt
  if(fe)button(150,138,180,22,LT('VOLTAR AO EDITOR','BACK TO EDITOR'),()=>edExit(true),'#ffcc66',false);button(150,166,180,22,LT('MENU PRINCIPAL','MAIN MENU'),()=>edExit(false),'#ff7a8a',false);}
 function newExploreGame(){return {mode:'explore',state:'play',t:0,time:0,lt:0,deaths:0,ess:0,fragsRun:0,respawn:{x:0,y:0,tx:-1},slow:0,banner:null,chal:null,hits:0,rec:[],recNext:1e9,ghost:null,trans:null,prompt:null};}
 const wOk=w=>!!w&&typeof w==='object'&&Object.hasOwn(WT,w.t)&&Number.isInteger(w.r)&&!!WR[w.r]&&Object.hasOwn(WM,w.m);
+function akFix(ex){const o=ex&&ex.ak;if(!o||typeof o!=='object')return;const n={};for(const a in o)for(const u in (o[a]||{})){const r=ROOMS[+String(u).split(':')[0]];if(r&&r.area!=null)(n[r.area]=n[r.area]||{})[u]=1;}ex.ak=n;}
 function exFix(ex){if(!ex||typeof ex!=='object')return;
  const wp=ex.wp;if(wp)for(const k of ['u','P','M','G']){const w=wp[k];if(!w)continue;if(!wOk(w))wp[k]=null;else if(!Array.isArray(w.pk))w.pk=[];}
  if(ex.wp&&!['u','P','M','G'].some(k=>ex.wp[k]))delete ex.wp;
  const num=v=>typeof v==='number'&&isFinite(v);if(ex.rs&&(typeof ex.rs!=='object'||Array.isArray(ex.rs)))delete ex.rs;if(ex.rs)for(const id of Object.keys(ex.rs)){const o=ex.rs[id];if(!o||typeof o!=='object'||!['b','d','w'].every(k=>Array.isArray(o[k]))||!o.b.every(Array.isArray)||!o.w.every(q=>Array.isArray(q)&&wOk(q[0])&&num(q[1])&&num(q[2]))||!Object.values(o.h||{}).every(q=>Array.isArray(q)&&q.every(num)))delete ex.rs[id];}
  if(ex.evt&&typeof ex.evt!=='object')delete ex.evt;if(ex.evt)for(const k of Object.keys(ex.evt)){const l=Array.isArray(ex.evt[k])?ex.evt[k]:[ex.evt[k]];if(!EV[k]||!l.length||l.length>3||!l.every(v=>Number.isInteger(v)&&v>=0&&v<4))delete ex.evt[k];}
  if(Array.isArray(ex.mat))ex.mat=ex.mat.map(n=>num(n)?Math.max(0,Math.min(9999,Math.floor(n))):0);}
-function startExplore(){ensureAudio();exFix(save.ex);if(save.ex.sv)exFix(save.ex.sv.ex);save.pw=wPerms().filter(wOk);save.ex.started=true;runSeed();game=newExploreGame();const sp=save.ex.spawn;loadRoom(ROOMS[sp.room]?sp.room:0,{x:sp.x,fresh:true});saveNow();if(!save.ex.sv)svTake();}
+function startExplore(){ensureAudio();exFix(save.ex);akFix(save.ex);if(save.ex.sv){exFix(save.ex.sv.ex);akFix(save.ex.sv.ex);}save.pw=wPerms().filter(wOk);save.ex.started=true;runSeed();game=newExploreGame();const sp=save.ex.spawn;loadRoom(ROOMS[sp.room]?sp.room:0,{x:sp.x,fresh:true});saveNow();if(!save.ex.sv)svTake();}
 /* ---------- estado das salas: guardado ao sair (e ao salvar), zerado quando o jogador morre ---------- */
 function roomSnap(){if(!L||L.rt||!L.explore||PRACTICE||!game||game.mode!=='explore'||L.exRef!==save.ex||L.room==null||(!L.rsN&&!L.def.base&&!L.def.smith))return;const d=[],h={};let n=0;for(let k=0;k<L.rsN;k++)d.push(k);
  for(const e of ents){if(!e.uid||e.minion)continue;const k=+e.uid.split(':')[1];if(!e.alive)continue;d.splice(d.indexOf(k),1);if(e.hp<e.max||Math.abs(e.x-e.x0)>20)h[k]=[e.hp,Math.round(e.x),Math.round(e.y)];}
