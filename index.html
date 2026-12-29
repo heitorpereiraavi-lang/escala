@@ -2615,7 +2615,7 @@ function drawMarble(){const m=game.mb;if(!m)return;const t=performance.now()/100
   if(m.fall&&!m.fall.shrunk&&m.fall.t>=PIL_T-PIL_WIN)txt(LT('AGORA!','NOW!'),pcx,p.y-58,'#7dff9a',16);
   txt(LT('ENCOLHA O PILAR QUANDO ELE BRILHAR','SHRINK THE PILLAR WHEN IT GLOWS'),MB_CX,cam.y+38,'#ffd166',8);txt((m.ci)+'/8   '+'♥'.repeat(Math.max(0,3-m.hits)),MB_CX,cam.y+52,'#f4ead5',8);}
  if(m.st==='bury'&&m.t>1.4){ctx.fillStyle=`rgba(0,0,0,${Math.min(1,(m.t-1.4)/1.2)})`;ctx.fillRect(cam.x-20,cam.y-20,W+40,H+40);}
- if(m.st==='ready'&&m.t>1.2){glow(pcx,pcy,60,'#ffffff',.4);button(150,200,180,22,LT('ENCOLHER O MUNDO','SHRINK THE WORLD'),()=>{startSqueeze();},'#ffd166',true);
+ if(m.st==='ready'&&m.t>1.2){glow(pcx,pcy,60,'#ffffff',.4);ctx.save();ctx.translate(Math.round(cam.x),Math.round(cam.y));button(150,232,180,22,LT('ENCOLHER O MUNDO','SHRINK THE WORLD'),()=>{startSqueeze();},'#ffd166',true);ctx.restore();
   txt(K(kl('shrink'),'−')+LT(': ENCOLHER O MUNDO',': SHRINK THE WORLD'),pcx,p.y-30,'#ffd166',8);}}
 function drawSqueeze(){const m=game.mb,pal=L.pal,t=performance.now()/1000,q=m.q,sc=Math.max(.03,1-q*.97);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
  ctx.globalAlpha=Math.max(0,1-q*1.4);drawBG(pal);ctx.globalAlpha=1;const ox=shake?rnd(-shake,shake):0,oy=shake?rnd(-shake,shake):0;
@@ -3968,7 +3968,7 @@ function drawTitle(){
  drawHeroSkin(70,225,SZ[1].w*1.3,SZ[1].h*1.3,'#5a1a3a',-1,1,1,titleT,false,true,{head:'#1a0a1a',eye:'#ff3355',acc:'handles',alpha:.5});
  if(!isTouch)txt(LT('↑ ↓ ESCOLHER · ENTER CONFIRMAR','↑ ↓ CHOOSE · ENTER CONFIRM'),W/2,232,'rgba(244,234,213,.35)',8);
  {const fz=endCount(save.endings);if(fz)txt(LT('FINAIS ','ENDINGS ')+fz+'/5',W-8,8,'#ffd166',8,'right');}
- txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V108',W/2,252,'rgba(244,234,213,.3)',8);
+ txt(LT('RUN ATIVA: ','ACTIVE RUN: ')+(save.slot+1)+'  ·  ESCALA V109',W/2,252,'rgba(244,234,213,.3)',8);
  button(4,250,100,16,LT('APAGAR TUDO','ERASE ALL'),()=>{game={state:'wipe',step:0,t:0,choice:1,typed:'',err:0};SFX.deny();},'#ff7a8a',false);
 }
 function nodePos(i){const w=Math.floor(i/4),k=i%4;return {x:170+k*80,y:46+w*38};}
