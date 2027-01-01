@@ -1,6 +1,6 @@
 // Guarda o jogo no aparelho para funcionar sem internet.
 // Ao publicar uma versão nova do jogo, troque o número abaixo (v1 -> v2).
-const CACHE = 'escala-v85';
+const CACHE = 'escala-v86';
 const FILES = ['./', './index.html', './manifest.webmanifest', './install.js',
   './icons/heroi-192.png', './icons/heroi-512.png', './icons/heroi-maskable-512.png', './icons/heroi-apple.png'];
 
