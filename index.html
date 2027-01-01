@@ -4216,7 +4216,7 @@ function drawMap(){
  button(258,4,100,17,K(LT('TREINO (6)','PRACTICE (6)'),LT('TREINO','PRACTICE')),()=>{game={state:'practice',t:0,choice:0};SFX.ui();},'#ff9a6a',false);
  button(362,4,110,17,K(LT('MEDALHAS (5)','MEDALS (5)'),LT('MEDALHAS','MEDALS')),()=>{game={state:'ach',t:0,choice:0,back:'map'};SFX.ui();},'#ffd166',false);
  const so=secretOpen();
- for(let w=0;w<4;w++){const pal=PAL[w+1],y=46+w*38;{const c0=cam.x,c1=cam.y,fe=w===3&&!so;cam.x=t*5;cam.y=0;ctx.save();ctx.beginPath();ctx.rect(10,y-17,W-20,34);ctx.clip();ctx.translate(0,y-17-[150,140,128,120][w]);drawBG(pal);ctx.restore();cam.x=c0;cam.y=c1;ctx.fillStyle=`rgba(9,7,20,${fe?.84:.2})`;ctx.fillRect(10,y-17,W-20,34);ctx.fillStyle='rgba(9,7,20,.45)';ctx.fillRect(10,y-17,110,34);ctx.fillStyle=hexA(pal.glow,fe?.2:.6);ctx.fillRect(10,y-17,W-20,1);ctx.fillRect(10,y+16,W-20,1);}
+ for(let w=0;w<4;w++){const pal=PAL[w+1],y=46+w*38;{const c0=cam.x,c1=cam.y,fe=w===3&&!so;const MC=drawBG.mc||(drawBG.mc={});let m=MC[w];if(!m){cam.x=40;cam.y=0;ctx.save();ctx.beginPath();ctx.rect(10,y-17,W-20,34);ctx.clip();ctx.translate(0,y-17-[150,140,128,120][w]);drawBG(pal);ctx.restore();cam.x=c0;cam.y=c1;const T0=ctx.getTransform();m=MC[w]=document.createElement('canvas');m.width=W;m.height=34;m.getContext('2d').drawImage(cv,T0.e,T0.f+(y-17)*T0.d,W*T0.a,34*T0.d,0,0,W,34);}ctx.drawImage(m,10,0,W-20,34,10,y-17,W-20,34);ctx.fillStyle=`rgba(9,7,20,${fe?.84:.2})`;ctx.fillRect(10,y-17,W-20,34);ctx.fillStyle='rgba(9,7,20,.45)';ctx.fillRect(10,y-17,110,34);ctx.fillStyle=hexA(pal.glow,fe?.2:.6);ctx.fillRect(10,y-17,W-20,1);ctx.fillRect(10,y+16,W-20,1);}
   if(w===3&&!so){txt('???',20,y-4,'#4a4060',8,'left');txt(LT('JUNTE ','COLLECT ')+SECRET_NEED+tr(LT(' FRAGMENTOS PARA ABRIR  (',' SHARDS TO OPEN  ('))+fragsUpTo(12)+'/'+SECRET_NEED+')',290,y-4,'rgba(244,234,213,.35)',8);continue;}
   txt(pal.name,20,y-4,pal.hi,8,'left');}
  const nVis=so?LEVELS.length:12;
@@ -4305,7 +4305,7 @@ function drawFail(){ctx.fillStyle=`rgba(20,4,8,${Math.min(.82,game.t*1.4)})`;ctx
  button(160,140,160,22,K('TENTAR DE NOVO (ENTER)','TENTAR DE NOVO'),retryChal,'#ffd166',true);
  button(160,170,160,22,K('MAPA (ESC)','MAPA'),goMap,'#cfc6e6',false);}
 function retryChal(){const c=game.chal;if(!c){goMap();return;}sel=c.i;loadLevel(c.i,c);game.banner={txt:(c.daily?LT('DESAFIO DO DIA','DAILY CHALLENGE'):LT('DESAFIO: ','CHALLENGE: ')+c.name),t:2};}
-function drawToasts(){let y=H-48;for(const tt of toasts.slice(0,2)){const a=Math.min(1,tt.t*2,(3.4-tt.t)*4);ctx.globalAlpha=Math.max(0,a);ctx.fillStyle='rgba(10,8,20,.88)';const tw=Math.min(W-8,Math.max(240,8*Math.max(tr(String(tt.title)).length,tr(String(tt.name)).length)+20));ctx.fillRect(W/2-tw/2,y,tw,30);ctx.strokeStyle=tt.col;ctx.strokeRect(W/2-tw/2+.5,y+.5,tw-1,29);
+function drawToasts(){let y=game.state==='ending'&&/^f\d/.test(game.endType||'')?72:H-48;for(const tt of toasts.slice(0,2)){const a=Math.min(1,tt.t*2,(3.4-tt.t)*4);ctx.globalAlpha=Math.max(0,a);ctx.fillStyle='rgba(10,8,20,.88)';const tw=Math.min(W-8,Math.max(240,8*Math.max(tr(String(tt.title)).length,tr(String(tt.name)).length)+20));ctx.fillRect(W/2-tw/2,y,tw,30);ctx.strokeStyle=tt.col;ctx.strokeRect(W/2-tw/2+.5,y+.5,tw-1,29);
  txt(tt.title,W/2,y+5,tt.col,8);txt(tt.name,W/2,y+17,'#f4ead5',8);ctx.globalAlpha=1;y-=34;}}
 function skillXY(s){return {x:96+s.c*96,y:60+s.r*34};}
 function drawTree(){
