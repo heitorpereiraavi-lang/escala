@@ -1,8 +1,8 @@
 // Guarda o jogo no aparelho para funcionar sem internet.
 // Ao publicar uma versão nova do jogo, troque o número abaixo (v1 -> v2).
-const CACHE = 'escala-v82';
+const CACHE = 'escala-v83';
 const FILES = ['./', './index.html', './manifest.webmanifest', './install.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+  './icons/heroi-192.png', './icons/heroi-512.png', './icons/heroi-maskable-512.png', './icons/heroi-apple.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
